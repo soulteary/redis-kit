@@ -10,6 +10,13 @@ change the module path. It has not happened yet: the module path is still
 
 ## [Unreleased]
 
+## [1.8.5] - 2026-12-05
+
+### Changed
+
+- Update the Redis client from `go-redis/v9` v9.24.0 to v9.24.1.
+- Add regression tests for cancellation during startup and deadline handling during connection verification.
+
 ## [1.8.4] - 2026-11-25
 
 ### Changed

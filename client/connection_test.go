@@ -463,3 +463,42 @@ func (s *connectionServer) authMatches(args []string) bool {
 	return (len(args) == 2 && s.username == "" && args[1] == s.password) ||
 		(len(args) == 3 && args[1] == s.username && args[2] == s.password)
 }
+
+func TestZeroConfigDialerDropsCanceledStartupAfterDetach(t *testing.T) {
+	server := newConnectionServer(t, nil, "", "")
+	startup, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	dial, detach := startupDialer(startup, Config{})
+	addr := server.listener.Addr().String()
+	if conn, err := dial(t.Context(), "tcp", addr); !errors.Is(err, context.Canceled) {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		t.Fatalf("dial during canceled startup: %v", err)
+	}
+
+	detach()
+	conn, err := dial(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatalf("dial after startup detached: %v", err)
+	}
+	_ = conn.Close()
+}
+
+// A socket can report a timeout before the context timer delivers cancellation.
+type expiredSocketDeadline struct{ context.Context }
+
+func (expiredSocketDeadline) Deadline() (time.Time, bool) {
+	return time.Unix(1, 0), true
+}
+
+func TestVerifyConnectionReportsExpiredSocketDeadline(t *testing.T) {
+	server := newConnectionServer(t, nil, "", "")
+	rdb := redis.NewClient(&redis.Options{Addr: server.listener.Addr().String(), ContextTimeoutEnabled: true, MaxRetries: -1})
+	t.Cleanup(func() { _ = rdb.Close() })
+	err := verifyConnection(expiredSocketDeadline{t.Context()}, rdb)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("verifyConnection returned %v, want deadline exceeded", err)
+	}
+}
