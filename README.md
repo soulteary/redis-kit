@@ -346,7 +346,7 @@ packages you skip cost you nothing.
 
 ## Requirements
 
-- **Go 1.27.4+** (`go.mod` declares `go 1.27.4`)
+- **Go 1.27.5+** (`go.mod` declares `go 1.27.5`)
 - Redis server (optional for testing, mock Redis is provided)
 
 ## Test Coverage
